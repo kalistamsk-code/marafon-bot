@@ -1,0 +1,39 @@
+from aiogram import Bot, Dispatcher, executor, types
+import os
+
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+bot = Bot(token=BOT_TOKEN)
+dp = Dispatcher(bot)
+
+@dp.message_handler(commands=['start'])
+async def start_message(message: types.Message):
+    await message.answer("👋 Привет! Я бот марафона стройности.\n\nОставь заявку, чтобы с тобой связался коуч 💖\n\nНапиши своё имя:")
+
+# Простая форма заявки
+user_data = {}
+
+@dp.message_handler(lambda message: message.text and message.chat.id not in user_data)
+async def get_name(message: types.Message):
+    user_data[message.chat.id] = {"name": message.text}
+    await message.answer("Отлично! Теперь отправь свой номер телефона 📱")
+
+@dp.message_handler(lambda message: message.chat.id in user_data and 'phone' not in user_data[message.chat.id])
+async def get_phone(message: types.Message):
+    user_data[message.chat.id]['phone'] = message.text
+    await message.answer("Напиши свой Telegram @username, если есть 👇")
+
+@dp.message_handler(lambda message: message.chat.id in user_data and 'telegram' not in user_data[message.chat.id])
+async def get_tg(message: types.Message):
+    user_data[message.chat.id]['telegram'] = message.text
+    data = user_data[message.chat.id]
+
+    # Отправляем уведомление тебе (замени на свой Telegram ID)
+    ADMIN_ID = 1234567890
+    msg = f"📩 Новая заявка:\n\nИмя: {data['name']}\nТелефон: {data['phone']}\nTelegram: {data['telegram']}"
+    await bot.send_message(ADMIN_ID, msg)
+
+    await message.answer("✅ Спасибо! Твоя заявка принята. Коуч скоро свяжется с тобой 💖")
+    del user_data[message.chat.id]
+
+if __name__ == '__main__':
+    executor.start_polling(dp, skip_updates=True)
